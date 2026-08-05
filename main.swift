@@ -9,9 +9,17 @@
 // in the text view as an NSTextAttachment, whose file wrapper we save to disk.
 //
 // Usage: ContinuityCapture [photo|scan] [--out DIR] [--device HINT] [--dry-run] [--no-auto]
+//        ContinuityCapture --check-updates    (no capture; runs the updater)
 
 import AppKit
 import ApplicationServices
+
+// Sparkle is embedded by build.sh. Guarded so that a build without it — no
+// network on a first build, or an explicitly stripped-down one — still
+// compiles, just without update checking.
+#if canImport(Sparkle)
+import Sparkle
+#endif
 
 // MARK: - Auto-paste targets (mirrors AIShot's tables)
 
@@ -77,6 +85,7 @@ struct Config {
     var paste = true
     var pasteMode = "auto" // auto | path | image
     var captureTimeout: TimeInterval = 300
+    var updateCheck = false              // --check-updates: no capture, just Sparkle
 
     /// Destination priority: --out flag > `defaults write … outDir` >
     /// the user's screenshot folder (com.apple.screencapture) > ~/Desktop.
@@ -117,6 +126,7 @@ struct Config {
             case "--mode": if !args.isEmpty { c.pasteMode = args.removeFirst() }
             case "--no-auto": c.autoTrigger = false
             case "--timeout": if !args.isEmpty { c.captureTimeout = Double(args.removeFirst()) ?? 300 }
+            case "--check-updates": c.updateCheck = true
             default: break
             }
         }
@@ -181,6 +191,44 @@ final class KeyableWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+// MARK: - Updater delegate
+
+#if canImport(Sparkle)
+/// Both of Sparkle's hooks here exist for the same reason: ContinuityCapture has
+/// no resident process. Every run is a short-lived worker started with arguments
+/// that exits the moment its job is done, so there is nothing for the updater to
+/// put back after an install, and nothing to keep alive after a check.
+final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
+    /// Set for `--check-updates` runs only. A capture run also carries an
+    /// updater — that is how the scheduled background check gets a window to
+    /// fire — and must not be torn down when that check finishes, because the
+    /// capture is the point of that process.
+    var exitsWhenUpdateCycleFinishes = false
+
+    /// Relaunching would start `ContinuityCapture` with no arguments, which
+    /// means a capture window and a Continuity Camera prompt appearing out of
+    /// nowhere right after an update installs. There is no running session to
+    /// restore, so decline.
+    func updaterShouldRelaunchApplication(_ updater: SPUUpdater) -> Bool { false }
+
+    /// The update cycle *is* what a `--check-updates` run exists for, so when it
+    /// ends — installed, nothing found, skipped, dismissed or failed — the run
+    /// is over. Without this the process sits at `.regular` activation policy
+    /// with a Dock icon until someone notices and quits it: the capture path
+    /// takes "hard exit so we never linger in the background" seriously enough
+    /// to arm a 300s timeout, and this path used to have no exit at all.
+    ///
+    /// Sparkle posts this only once the cycle and its session have finished, and
+    /// a session covers downloading, showing UI and starting the installer — so
+    /// arriving here means nothing is in flight to interrupt.
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
+        guard exitsWhenUpdateCycleFinishes else { return }
+        log("update check finished" + (error.map { ": \($0.localizedDescription)" } ?? ""))
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+}
+#endif
+
 // MARK: - App delegate
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTextViewDelegate {
@@ -191,14 +239,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     var invoked = false      // we fired an import action
     var received = false     // a capture arrived and was saved
 
+    #if canImport(Sparkle)
+    // Sparkle references its delegate weakly, so this strong property is what
+    // keeps it alive for the life of the process.
+    private let updaterDelegate = UpdaterDelegate()
+    // ContinuityCapture has no resident host — every run is a short-lived
+    // capture worker that exits as soon as the capture lands — so there is no
+    // one process that naturally owns update checking. Each run starts the
+    // updater anyway so the scheduled background check has a window to fire;
+    // `--check-updates` gives it a run that sticks around for the whole flow.
+    // `lazy` only because one stored property cannot read another at
+    // initialisation time; applicationWillFinishLaunching forces it straight
+    // away, so `startingUpdater: true` still takes effect on every run.
+    private lazy var updaterController = SPUStandardUpdaterController(
+        startingUpdater: true, updaterDelegate: updaterDelegate, userDriverDelegate: nil)
+    #endif
+
     func applicationWillFinishLaunching(_ note: Notification) {
+        #if canImport(Sparkle)
+        // Decide the exit behaviour before the updater can start a cycle, then
+        // start it. A background check can be scheduled the moment the
+        // controller exists, and it must not find the flag half-configured.
+        updaterDelegate.exitsWhenUpdateCycleFinishes = config.updateCheck
+        _ = updaterController
+        #endif
+
         // Menu-bar route (the path Preview itself uses): a File menu item with
         // the Continuity Camera identifier; the system expands it into the
         // device list when the menu opens.
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
-        appItem.submenu = NSMenu(title: "ContinuityCapture")
-        appItem.submenu!.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appMenu = NSMenu(title: "ContinuityCapture")
+        #if canImport(Sparkle)
+        // Only reachable when the menu bar is actually shown — `--regular` and
+        // `--check-updates`. The default accessory runs never display it.
+        let updateItem = NSMenuItem(title: "Check for Updates…",
+                                    action: #selector(checkForUpdates(_:)), keyEquivalent: "")
+        updateItem.target = self
+        appMenu.addItem(updateItem)
+        appMenu.addItem(.separator())
+        #endif
+        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
         mainMenu.addItem(appItem)
         let fileItem = NSMenuItem()
         let fileMenu = NSMenu(title: "File")
@@ -211,6 +293,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // A run that exists only to check for updates: no capture window, no
+        // camera trigger. Regular activation so Sparkle's progress and
+        // release-notes windows come to the front and the user can quit from
+        // the menu bar. It does not come to that, though: UpdaterDelegate ends
+        // the run as soon as the update cycle finishes, so the process never
+        // outlives the work it was started for.
+        if config.updateCheck {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            #if canImport(Sparkle)
+            updaterController.checkForUpdates(nil)
+            #else
+            warn("this build was made without Sparkle — no updater to run")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { NSApp.terminate(nil) }
+            #endif
+            return
+        }
+
         NSApp.setActivationPolicy(config.accessory ? .accessory : .regular)
         NSApp.activate(ignoringOtherApps: true)
 
@@ -336,6 +436,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
     func dumpNamed(_ m: NSMenu) {
         log("submenu contents: " + describe(m))
     }
+
+    #if canImport(Sparkle)
+    // ContinuityCapture runs as an accessory app, so Sparkle's progress and
+    // release-notes windows would otherwise open behind whatever is in front.
+    @objc private func checkForUpdates(_ sender: Any?) {
+        NSApp.activate(ignoringOtherApps: true)
+        updaterController.checkForUpdates(sender)
+    }
+    #endif
 
     /// Probe whether the Continuity Camera item can be expanded and fired
     /// without displaying the menu at all.
@@ -496,6 +605,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
 
     @objc func someWindowClosed(_ note: Notification) {
         guard invoked, !received, let w = note.object as? NSWindow, w !== window else { return }
+        #if canImport(Sparkle)
+        // This observer is registered for *any* window in the process, and it
+        // reads a close as "the user cancelled the capture". That was sound
+        // when the system capture panel was the only other window we could
+        // ever own; the updater now runs in this same process, so a scheduled
+        // check that surfaces an update alert mid-capture would close its own
+        // window and take the live capture down with it — logging a
+        // cancellation that never happened. Only the capture panel may end the
+        // run.
+        if Self.isUpdaterWindow(w) { return }
+        #endif
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             if !self.received {
                 warn("capture panel closed without data (cancelled)")
@@ -503,6 +623,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSText
             }
         }
     }
+
+    #if canImport(Sparkle)
+    /// Sparkle loads its windows, controllers and views out of the embedded
+    /// framework, so bundle identity distinguishes them from ours and from the
+    /// system panel without naming any particular Sparkle class.
+    private static func isUpdaterWindow(_ w: NSWindow) -> Bool {
+        let sparkle = Bundle(for: SPUStandardUpdaterController.self)
+        let candidates: [AnyObject?] = [w, w.windowController, w.contentViewController, w.contentView]
+        for case let object? in candidates {
+            if let cls = object_getClass(object), Bundle(for: cls) == sparkle { return true }
+        }
+        return false
+    }
+    #endif
 
     func menuDidClose(_ menu: NSMenu) {
         // Menu dismissed without our action (user pressed Esc / clicked away).
