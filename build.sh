@@ -107,8 +107,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleIdentifier</key><string>com.techjuicelab.continuitycapture</string>
 	<key>CFBundleName</key><string>ContinuityCapture</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.7</string>
-	<key>CFBundleVersion</key><string>8</string>
+	<key>CFBundleShortVersionString</key><string>1.8</string>
+	<key>CFBundleVersion</key><string>9</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
@@ -123,6 +123,14 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 	<key>SUPublicEDKey</key><string>Efqk/yyyq+Br71amu6/POKoiYz6RH4cpOhE7cpva94Q=</string>
 	<key>SUEnableAutomaticChecks</key><true/>
 	<key>SUScheduledCheckInterval</key><integer>86400</integer>
+	<!-- Silent automatic installs. This app is hotkey-launched, lives for the
+	     duration of one capture and owns no persistent UI, so there is nowhere
+	     to hang an update button. Instead Sparkle downloads a found update in
+	     the background during a capture run and installs it after the process
+	     exits (Autoupdate outlives us; relaunch is already disabled). A cut-off
+	     download resumes on a later run. The --check-updates mode remains for
+	     checking on demand. -->
+	<key>SUAutomaticallyUpdate</key><true/>
 </dict>
 </plist>
 PLIST
