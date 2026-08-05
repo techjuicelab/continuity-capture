@@ -3,6 +3,15 @@
     <channel>
         <title>ContinuityCapture</title>
         <item>
+            <title>1.8</title>
+            <pubDate>Thu, 06 Aug 2026 02:44:41 +0900</pubDate>
+            <link>https://github.com/techjuicelab/continuity-capture</link>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>1.8</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/techjuicelab/continuity-capture/releases/download/v1.8/ContinuityCapture-1.8.zip" length="2980748" type="application/octet-stream" sparkle:edSignature="mWE2+r056ANy9kF7KBYC7jZmfcvLptIzGmv+ma0KHqJL98waV5Wec2pXcyxZFbAHNTRvJ/Zcx0AeuUBNxkFXAA=="/>
+        </item>
+        <item>
             <title>1.7</title>
             <pubDate>Thu, 06 Aug 2026 01:38:01 +0900</pubDate>
             <link>https://github.com/techjuicelab/continuity-capture</link>
