@@ -41,7 +41,7 @@ iCloud 딜레이가 없다.
 ## 설치
 
 **A. 빌드된 앱 사용** — [Releases](https://github.com/techjuicelab/continuity-capture/releases)에서
-`ContinuityCapture.app.zip`을 받아 `~/Applications`에 풀기. 유니버설
+`ContinuityCapture.app.zip`을 받아 `/Applications`에 풀기. 유니버설
 (Apple Silicon+Intel), macOS 14+ (헤드리스 트리거는 macOS 26에서 검증됨;
 14/15에서는 먼저 `--self-test`로 로그를 확인할 것). 브라우저로 내려받으면
 격리 속성이 붙는데 앱이 ad-hoc 서명이라, macOS 14에서는 우클릭 → 열기 1회,
@@ -49,7 +49,7 @@ iCloud 딜레이가 없다.
 **"그래도 열기"**를 누르거나 다음 한 줄로 해제:
 
 ```sh
-xattr -d com.apple.quarantine ~/Applications/ContinuityCapture.app
+xattr -d com.apple.quarantine /Applications/ContinuityCapture.app
 ```
 
 참고: 인자 없이 실행하면 곧바로 **사진 캡처가 시작**된다(창 없음) — 아이폰
@@ -62,7 +62,7 @@ B 방식은 이 과정이 자동이다.
 
 ```sh
 git clone https://github.com/techjuicelab/continuity-capture.git
-cd continuity-capture && ./build.sh   # 빌드 → 서명 → ~/Applications 설치
+cd continuity-capture && ./build.sh   # 빌드 → 서명 → /Applications 설치
 ```
 
 어느 폴더에 클론해도, 사용자명이 무엇이든 상관없다 — 단축어는 앱을 경로가

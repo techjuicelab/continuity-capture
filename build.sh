@@ -7,7 +7,21 @@ cd "$(dirname "$0")"
 
 APP=ContinuityCapture.app
 BIN="$APP/Contents/MacOS/ContinuityCapture"
-INSTALLED="$HOME/Applications/$APP"
+
+# /Applications is the expected home for an app and is group-writable for
+# admin users, so no sudo is needed on a normal Mac. Fall back to ~/Applications
+# on a managed machine where it is locked down. Override with:
+#   CC_INSTALL_DIR=~/Applications ./build.sh
+INSTALL_DIR="${CC_INSTALL_DIR:-}"
+if [ -z "$INSTALL_DIR" ]; then
+  if [ -w /Applications ]; then
+    INSTALL_DIR=/Applications
+  else
+    INSTALL_DIR="$HOME/Applications"
+  fi
+fi
+INSTALL_DIR="${INSTALL_DIR%/}"
+INSTALLED="$INSTALL_DIR/$APP"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
@@ -176,23 +190,42 @@ fi
 codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$APP"
 
 # Read both designated requirements before the install overwrites the old copy.
+# The previous install may live at either Applications location (installs went
+# to ~/Applications before the move to /Applications), and TCC keys its grants
+# on the requirement, not the path — so whichever copy exists speaks for the
+# grants the user already made.
 NEW_REQUIREMENT=$(codesign -d -r- "$APP" 2>&1 | sed -n 's/^.*designated => //p')
-OLD_REQUIREMENT=$(codesign -d -r- "$INSTALLED" 2>&1 | sed -n 's/^.*designated => //p')
+OLD_REQUIREMENT=""
+for existing in "$INSTALLED" "/Applications/$APP" "$HOME/Applications/$APP"; do
+  [ -e "$existing" ] || continue
+  OLD_REQUIREMENT=$(codesign -d -r- "$existing" 2>&1 | sed -n 's/^.*designated => //p')
+  if [ -z "$OLD_REQUIREMENT" ]; then
+    # Never treat an unreadable installed signature as an identity match.
+    OLD_REQUIREMENT="<unreadable-installed-requirement>"
+  fi
+  break
+done
 if [ -z "$NEW_REQUIREMENT" ]; then
   echo "error:     could not read the new app's signing requirement"
   exit 1
 fi
-if [ -e "$INSTALLED" ] && [ -z "$OLD_REQUIREMENT" ]; then
-  # Never treat an unreadable installed signature as an identity match.
-  OLD_REQUIREMENT="<unreadable-installed-requirement>"
-fi
 
-# Install to ~/Applications and register with LaunchServices
-mkdir -p "$HOME/Applications"
+# Install and register with LaunchServices
+mkdir -p "$INSTALL_DIR"
 rm -rf "$INSTALLED"
 ditto "$APP" "$INSTALLED"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 [ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$INSTALLED" || true
+
+# Keep exactly one installed copy: two bundles sharing a bundle ID make
+# `open -na ContinuityCapture` and the TCC identity resolve ambiguously.
+for other in /Applications "$HOME/Applications"; do
+  [ "$other" = "$INSTALL_DIR" ] && continue
+  [ -e "$other/$APP" ] || continue
+  [ -x "$LSREGISTER" ] && "$LSREGISTER" -f -u "$other/$APP" || true
+  rm -rf "$other/$APP"
+  echo "cleanup:   removed the earlier install at $other/$APP"
+done
 
 echo "built:     $PWD/$APP"
 echo "installed: $INSTALLED"

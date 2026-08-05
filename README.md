@@ -42,7 +42,7 @@ transport AirDrop uses).
 
 **Option A — prebuilt app.** Download `ContinuityCapture.app.zip` from
 [Releases](https://github.com/techjuicelab/continuity-capture/releases), unzip
-into `~/Applications`. Universal binary (Apple Silicon + Intel), macOS 14+
+into `/Applications`. Universal binary (Apple Silicon + Intel), macOS 14+
 (the headless trigger is verified on macOS 26; on 14/15 run `--self-test`
 first and check the log). Browser downloads are quarantined — the app is
 ad-hoc signed, so on macOS 14 use right-click → Open once; on macOS 15+
@@ -50,7 +50,7 @@ attempt a launch, then approve it under System Settings → Privacy & Security
 → "Open Anyway", or simply:
 
 ```sh
-xattr -d com.apple.quarantine ~/Applications/ContinuityCapture.app
+xattr -d com.apple.quarantine /Applications/ContinuityCapture.app
 ```
 
 Heads-up: launching the app with no arguments immediately starts a **photo
@@ -64,7 +64,7 @@ on. Option B does both automatically.
 
 ```sh
 git clone https://github.com/techjuicelab/continuity-capture.git
-cd continuity-capture && ./build.sh   # builds, signs, installs to ~/Applications
+cd continuity-capture && ./build.sh   # builds, signs, installs to /Applications
 ```
 
 Clone it anywhere — nothing depends on the path or username.
