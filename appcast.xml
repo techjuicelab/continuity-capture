@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>ContinuityCapture</title>
+        <item>
+            <title>1.7</title>
+            <pubDate>Thu, 06 Aug 2026 01:38:01 +0900</pubDate>
+            <link>https://github.com/techjuicelab/continuity-capture</link>
+            <sparkle:version>8</sparkle:version>
+            <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/techjuicelab/continuity-capture/releases/download/v1.7/ContinuityCapture-1.7.zip" length="2980490" type="application/octet-stream" sparkle:edSignature="2I3pr3+LEuy1oivDO4sr+jiKfwkVr9JLzK4xIi627rPpu7DO5fkBlr+lRBeDobroaOR5BhX9+Iy04tSzGAlwAA=="/>
+        </item>
+    </channel>
+</rss>
