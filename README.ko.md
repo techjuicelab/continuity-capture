@@ -41,10 +41,10 @@ iCloud 딜레이가 없다.
 ## 설치
 
 **A. 빌드된 앱 사용** — [Releases](https://github.com/techjuicelab/continuity-capture/releases)에서
-`ContinuityCapture.app.zip`을 받아 `/Applications`에 풀기. 유니버설
+`ContinuityCapture-<버전>.zip`(예: `ContinuityCapture-1.8.zip`)을 받아 `/Applications`에 풀기. 유니버설
 (Apple Silicon+Intel), macOS 14+ (헤드리스 트리거는 macOS 26에서 검증됨;
 14/15에서는 먼저 `--self-test`로 로그를 확인할 것). 브라우저로 내려받으면
-격리 속성이 붙는데 앱이 ad-hoc 서명이라, macOS 14에서는 우클릭 → 열기 1회,
+격리 속성이 붙는데 앱이 Apple Developer ID가 아닌 로컬 인증서로 서명되어 있고 공증도 안 되어 있어서, macOS 14에서는 우클릭 → 열기 1회,
 **macOS 15+에서는** 실행 시도 후 시스템 설정 → 개인정보 보호 및 보안 →
 **"그래도 열기"**를 누르거나 다음 한 줄로 해제:
 
@@ -66,7 +66,10 @@ cd continuity-capture && ./build.sh   # 빌드 → 서명 → /Applications 설�
 ```
 
 어느 폴더에 클론해도, 사용자명이 무엇이든 상관없다 — 단축어는 앱을 경로가
-아닌 LaunchServices 이름으로 찾는다.
+아닌 LaunchServices 이름으로 찾는다. `build.sh`는
+[Sparkle](https://sparkle-project.org) 2.9.5 업데이트 프레임워크도 내려받는다(고정된
+SHA-256으로 검증, 오프라인이면 업데이트 기능 없이 빌드). `/Applications`에 쓸 수 없으면
+`~/Applications`에 설치한다(`CC_INSTALL_DIR`로 지정 가능).
 
 ## 사용법
 
@@ -85,6 +88,7 @@ open -na ContinuityCapture --args scan
 | `--no-paste` | 클립보드까지만, ⌘V 자동 입력 안 함 | 꺼짐 |
 | `--mode auto\|path\|image` | 붙여넣기 형태 강제 (경로 텍스트 vs 이미지) | `auto` |
 | `--self-test` | 기기 목록만 출력하고 종료 (실행 안 함) | — |
+| `--check-updates` | 지금 새 버전 확인 (캡처 안 함) | — |
 
 자동 붙여넣기에는 **손쉬운 사용 권한**이 1회 필요하다(시스템 설정 → 개인정보
 보호 및 보안 → 손쉬운 사용 → ContinuityCapture). 허용 전에는 프롬프트를 한 번
@@ -103,6 +107,10 @@ defaults write com.techjuicelab.continuitycapture outDir "~/Documents/Scans"
 ```
 
 로그: `/tmp/continuitycapture.log`
+
+업데이트는 [Sparkle](https://sparkle-project.org)로 받는다. 하루 한 번 캡처 실행 중에
+이 저장소의 `appcast.xml`을 확인하고, 새 버전을 백그라운드에서 내려받아 앱이 끝난 뒤
+조용히 설치한다(다시 실행하지 않음). `--check-updates`로 직접 확인할 수도 있다.
 
 ## 단축키 연결
 

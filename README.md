@@ -40,12 +40,13 @@ transport AirDrop uses).
 
 ## Install
 
-**Option A — prebuilt app.** Download `ContinuityCapture.app.zip` from
+**Option A — prebuilt app.** Download `ContinuityCapture-<version>.zip` (e.g. `ContinuityCapture-1.8.zip`) from
 [Releases](https://github.com/techjuicelab/continuity-capture/releases), unzip
 into `/Applications`. Universal binary (Apple Silicon + Intel), macOS 14+
 (the headless trigger is verified on macOS 26; on 14/15 run `--self-test`
 first and check the log). Browser downloads are quarantined — the app is
-ad-hoc signed, so on macOS 14 use right-click → Open once; on macOS 15+
+signed with a local certificate (not an Apple Developer ID) and not notarized,
+so on macOS 14 use right-click → Open once; on macOS 15+
 attempt a launch, then approve it under System Settings → Privacy & Security
 → "Open Anyway", or simply:
 
@@ -67,7 +68,11 @@ git clone https://github.com/techjuicelab/continuity-capture.git
 cd continuity-capture && ./build.sh   # builds, signs, installs to /Applications
 ```
 
-Clone it anywhere — nothing depends on the path or username.
+Clone it anywhere — nothing depends on the path or username. `build.sh` also
+downloads the [Sparkle](https://sparkle-project.org) 2.9.5 updater (checked
+against a pinned SHA-256); offline, it builds without the updater. It installs
+to `~/Applications` instead when `/Applications` is not writable (override
+with `CC_INSTALL_DIR`).
 
 ## Usage
 
@@ -86,6 +91,7 @@ open -na ContinuityCapture --args scan
 | `--no-paste` | copy to clipboard but never synthesize ⌘V | off |
 | `--mode auto\|path\|image` | force what gets pasted (path text vs image data) | `auto` |
 | `--self-test` | print the detected device list and exit (fires nothing) | — |
+| `--check-updates` | check for a new version now (no capture) | — |
 
 Auto-paste needs a one-time **Accessibility** grant (System Settings → Privacy
 & Security → Accessibility → ContinuityCapture); until granted the app prompts
@@ -105,6 +111,11 @@ defaults write com.techjuicelab.continuitycapture outDir "~/Documents/Scans"
 ```
 
 Log: `/tmp/continuitycapture.log`
+
+Updates come through [Sparkle](https://sparkle-project.org): once a day, during
+a capture run, the app checks this repository's `appcast.xml`, downloads a new
+version in the background and installs it silently after it exits (no
+relaunch). `--check-updates` checks on demand.
 
 ## Hotkey
 
